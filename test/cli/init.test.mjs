@@ -32,6 +32,23 @@ test('init -g: injects into codex + gemini + pi when their dirs exist', () => {
   assert.match(fs.readFileSync(path.join(h, '.pi', 'agent', 'AGENTS.md'), 'utf8'), /skill-cli/)
 })
 
+test('init -g: preserves existing Rovo CLI instructions and adds the block only once', () => {
+  const h = mkHome()
+  const file = path.join(h, '.rovo', 'AGENTS.md')
+  fs.mkdirSync(path.dirname(file))
+  fs.writeFileSync(file, '# Local conventions\n')
+
+  assert.equal(run(h, ['init', '-g']).code, 0)
+  const content = fs.readFileSync(file, 'utf8')
+  assert.ok(content.startsWith('# Local conventions\n'))
+  assert.match(content, /BEGIN skill-cli/)
+
+  const again = run(h, ['init', '-g'])
+  assert.equal(again.code, 0)
+  assert.match(strip(again.out), /rovo \(already set up\)/)
+  assert.equal(fs.readFileSync(file, 'utf8'), content)
+})
+
 test('init -g: pi uses the nested ~/.pi/agent dir (skipped if only ~/.pi exists)', () => {
   const h = mkHome()
   fs.mkdirSync(path.join(h, '.pi'), { recursive: true }) // no agent/ subdir yet
@@ -45,6 +62,7 @@ test('init -g: skips agents whose dir does not exist', () => {
   const r = run(h, ['init', '-g'])
   assert.equal(r.code, 0)
   assert.ok(!fs.existsSync(path.join(h, '.codex', 'AGENTS.md')))
+  assert.ok(!fs.existsSync(path.join(h, '.rovo')))
 })
 
 test('init -g: updates block content if re-run (replaces, not appends)', () => {
